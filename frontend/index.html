@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fake News & Misinformation Detector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .loader {
+      border-top-color: #000080;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-[#000080] text-gray-200 min-h-screen flex items-center justify-center p-4">
+  <div class="container max-w-3xl mx-auto space-y-8">
+    <header class="text-center">
+      <div class="inline-block bg-indigo-800 p-4 rounded-xl shadow-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" class="text-indigo-400 inline-block" width="48" height="48" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </div>
+      <h1 class="text-4xl font-bold mt-4 text-white">AI Misinformation Detector</h1>
+      <p class="text-indigo-300 mt-2">Analyze news, tweets, and forwards to detect potential fake news.</p>
+    </header>
+
+    <main>
+      <div class="bg-indigo-800 rounded-3xl shadow-inner p-6 sm:p-8">
+        <div class="flex flex-col">
+          <label for="news-input" class="mb-2 font-semibold text-indigo-200">Paste the content below:</label>
+          <textarea id="news-input" rows="10" aria-describedby="char-count"
+            class="bg-indigo-900 text-white p-4 rounded-lg border border-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow resize-none"
+            placeholder="Enter a news article, tweet, or WhatsApp forward..."></textarea>
+          <div id="char-count" class="text-indigo-400 mt-1 text-right text-sm font-mono">0 / 2000</div>
+        </div>
+        <button id="analyze-btn"
+          class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-300 font-bold py-3 rounded-lg transition-transform transform hover:scale-105 disabled:bg-indigo-300 disabled:cursor-not-allowed flex justify-center items-center text-white"
+          aria-live="polite" aria-busy="false">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="mr-2">
+            <path d="M21.54 11.24 16.47 2.2a.5.5 0 0 0-.84.02l-4.93 9.02a.5.5 0 0 0 .84.63l2.3-1.61a.5.5 0 0 1 .66.02l4.93 9.02a.5.5 0 0 0 .84-.63Z" />
+            <path d="M12.54 11.24 7.47 2.2a.5.5 0 0 0-.84.02L1.7 11.26a.5.5 0 0 0 .84.63l2.3-1.61a.5.5 0 0 1 .66.02l4.93 9.02a.5.5 0 0 0 .84-.63Z" />
+          </svg>
+          <span>Analyze Content</span>
+        </button>
+      </div>
+
+      <section id="results-container" class="mt-8">
+        <div id="loader" class="hidden flex flex-col items-center justify-center text-center p-8 bg-indigo-800 rounded-2xl shadow-lg">
+          <div class="loader w-12 h-12 rounded-full border-4 border-indigo-700 border-t-indigo-400"></div>
+          <p class="mt-4 text-indigo-300 font-medium">AI is analyzing the text...<br />This may take a few moments.</p>
+        </div>
+
+        <div id="error-message"
+          class="hidden p-6 bg-red-800 border border-red-600 text-red-400 rounded-lg font-semibold text-center"></div>
+
+        <div id="result-card"
+          class="hidden bg-indigo-800 rounded-2xl shadow-lg p-6 overflow-hidden transition-opacity duration-500"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const analyzeBtn = document.getElementById("analyze-btn");
+      const newsInput = document.getElementById("news-input");
+      const loader = document.getElementById("loader");
+      const errorMessage = document.getElementById("error-message");
+      const resultCard = document.getElementById("result-card");
+      const charCount = document.getElementById("char-count");
+
+      function showLoader(show) {
+        loader.classList.toggle("hidden", !show);
+        analyzeBtn.setAttribute("aria-busy", show.toString());
+      }
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.classList.remove("hidden");
+      }
+
+      function hideError() {
+        errorMessage.classList.add("hidden");
+        errorMessage.textContent = "";
+      }
+
+      function showResult(html) {
+        resultCard.innerHTML = html;
+        resultCard.classList.remove("hidden");
+        resultCard.style.opacity = "1";
+      }
+
+      function hideResult() {
+      }
+
+      newsInput.addEventListener('input', () => {
+        const length = newsInput.value.length;
+        charCount.textContent = `${length} / 2000`;
+      });
+
+      async function analyzeContent() {
+        const inputText = newsInput.value.trim();
+        hideError();
+        hideResult();
+
+        if (!inputText) {
+          showError("Please enter some text to analyze.");
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        showLoader(true);
+
+        try {
+          const response = await fetch('http://localhost:5000/api/analyze-news', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: inputText }),
+          });
+
+          if (!response.ok) throw new Error(`Server Error: ${response.statusText}`);
+
+          const data = await response.json();
+          showLoader(false);
+          analyzeBtn.disabled = false;
+
+          if (data.status === 'success') {
+            const { claim, result, url } = data;
+            const isFake = result.toLowerCase().includes('false') || result.toLowerCase().includes('misleading');
+            const resultClass = isFake ? 'text-red-400' : 'text-green-400';
+
+            const resultHtml = `
+              <h2 class="text-2xl font-semibold mb-2">Analysis Result:</h2>
+              <p><strong>Claim Analyzed:</strong> <span class="italic">${claim}</span></p>
+              <p>Fact-Check Status: <span class="font-bold ${resultClass}">${result}</span></p>
+              ${url ? `<p><a href="${url}" target="_blank" class="text-indigo-400 underline hover:text-indigo-300">View Full Fact Check Report</a></p>` : '<p class="text-indigo-400">No direct fact check found.</p>'}
+            `;
+            showResult(resultHtml);
+          } else {
+            showError(`Analysis failed: ${data.message}`);
+          }
+        } catch (error) {
+          showLoader(false);
+          analyzeBtn.disabled = false;
+          showError("Could not connect to the analysis server. Please try again.");
+          console.error("Analysis failed:", error);
+        }
+      }
+
+      analyzeBtn.addEventListener("click", analyzeContent);
+
+      newsInput.addEventListener('keydown', e => {
+        if (e.ctrlKey && e.key === 'Enter') {
+          analyzeContent();
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>
